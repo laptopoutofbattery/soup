@@ -2,48 +2,49 @@ package scanner
 
 import(
 	"os"
-	"log"
 	"path/filepath"
+	"strings"
+	"errors"
+	"github.com/laptopoutofbattery/soup/internal/audio"
 )
 
-type AudioFile struct {
-	Path string
-	Size int64
-}
 
-var audioExts = map[string]bool{
-	".mp3": true,
-	".wav": true,
-	".flac": true,
-	".m4a": true,
-	".ogg": true,
-	".aac": true,
-	".aiff": true,
-}
-
-func Scan(path string) []AudioFile {
+// recursively scans a given directory for audio files, returning a list of audio files
+func Scan(path string) ([]audio.File, error) {	
 	entries, err := os.ReadDir(path)
-
+	if errors.Is(err, os.ErrPermission) {
+		return nil, nil
+	}
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	var ret []AudioFile
+	var ret []audio.File
 	for _, v := range entries {
 		if v.IsDir() {
-			ret = append(ret, Scan(path+"/"+v.Name())...)
+			dir, err := Scan(filepath.Join(path, v.Name()))
+			if err != nil {
+				return nil, err
+			}
+
+			ret = append(ret, dir...)
 		}
 
-		if audioExts[filepath.Ext(v.Name())] {
+		if audio.Exts[strings.ToLower(filepath.Ext(v.Name()))] {
 			info, err := v.Info()
-	
 			if err != nil {
-				log.Fatal(err)
+				return nil, err
 			}
 		
-			ret = append(ret, AudioFile{info.Name(), info.Size()})
+			ret = append(
+				ret, 
+				audio.File{
+					Path: filepath.Join(path, info.Name()), 
+					Size: info.Size(),
+				},
+			)
 		}
 	}
 
-	return ret
+	return ret, nil
 }
