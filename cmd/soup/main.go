@@ -18,15 +18,23 @@ func main() {
 	if args[0] == "scan" {
 		path := args[1]
 
-		files, err := scanner.Scan(path)
+		fmt.Printf("%q\n\n", path)
+
+		scanResult, err := scanner.Scan(path)
 		if err != nil {
-			fmt.Printf("error: %v\n", err)
+			fmt.Printf("error scanning %q: %v", path, err)
 			return
 		}
 
-		for _, v := range files {
+		fmt.Printf("warnings:\n")
+		for _, v := range scanResult.Warnings {
+			fmt.Printf("%v\n", v)
+		}
+
+		fmt.Printf("\nresults:\n")
+		for _, v := range scanResult.Files {
 			size := v.SizeMB()
-			fmt.Printf("%s\t%.2f mb\n", v.Path, size)
+			fmt.Printf("%s\t%.2f mb\t%d\n", v.Path, size, v.Metadata.BitRate)
 		}
 	}
 }

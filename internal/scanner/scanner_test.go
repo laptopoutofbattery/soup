@@ -58,10 +58,11 @@ func TestScan(t *testing.T) {
 	}
 
 	// testing
-	out, err := Scan(dir)
+	res, err := Scan(dir)
 	if err != nil {
 		t.Errorf("error: %v", err)
 	}
+	out := res.Files
 
 	byPath := func(a, b audio.File) int { return strings.Compare(a.Path, b.Path) }
 	slices.SortFunc(want, byPath)
@@ -80,11 +81,12 @@ func TestScanEmptyDir(t *testing.T) {
 	var want = []audio.File{}
 
 	// testing
-	out, err := Scan(dir)
+	res, err := Scan(dir)
+	out := res.Files
 	if err != nil {
 		t.Errorf("error: %v", err)
 	}
-	if out != nil {
+	if len(out) != 0 {
 		t.Errorf("got  %+v\nwant %+v", out, want)
 	}
 }

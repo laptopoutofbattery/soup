@@ -1,20 +1,102 @@
 package audio
 
 
+import(
+	"path/filepath"
+	"strings"
+	"os/exec"
+	"context"
+	"time"
+	"encoding/json"
+	"fmt"
+	"errors"
+)
+
 // audio file
 type File struct {
 	Path string
 	Size int64
+	Metadata Metadata
 }
 
 
-func (f *File) SizeMB() float64 {
+func (f File) SizeMB() float64 {
 	return float64(f.Size) / 1000000.0
 }
 
 
+type Metadata struct {
+	// CodecName string
+	// SampleRate int
+	// Channels int
+	Duration float64
+	BitRate int
+	Encoder string
+}
+
+
+type Stream struct {
+	Codec_name string `json:"codec_name"`
+	Codec_type string `json:"codec_type"`
+	Sample_rate int `json:"sample_rate,string"`
+	Channels int `json:"channels"`
+}
+
+// ffprobe results
+type ProbeResults struct {
+	Streams []Stream `json:"streams"`
+	Format struct {
+		Duration float64 `json:"duration,string"`
+		Size int `json:"size,string"`
+		Bit_rate int `json:"bit_rate,string"`
+		Probe_score int `json:"probe_score"`
+		Tags struct {
+			Encoder string `json:"encoder"`
+		} `json:"tags"`
+	} `json:"format"`
+}
+
+
+// ffprobe to find metadata
+func (f *File) Probe() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "ffprobe",
+		"-v", "error",
+		"-select_streams", "a",
+		"-print_format", "json",
+		"-show_format",
+		"-show_streams",
+		f.Path,
+	)
+	out, err := cmd.Output()
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return fmt.Errorf("run ffprobe: %w: %s", err, strings.TrimSpace(string(ee.Stderr)))
+		}
+		return fmt.Errorf("run ffprobe: %w", err)
+	}
+
+	var results ProbeResults
+	err = json.Unmarshal(out, &results)
+	if err != nil {
+		return fmt.Errorf("parse probe results: %w", err)
+	}
+
+	f.Metadata = Metadata{
+		Duration: results.Format.Duration,
+		BitRate: results.Format.Bit_rate,
+		Encoder: results.Format.Tags.Encoder,
+	}
+
+	return nil
+}
+
+
 // valid extensions
-var Exts = map[string]bool{
+var exts = map[string]bool{
 	".mp3": true,
 	".wav": true,
 	".flac": true,
@@ -22,4 +104,9 @@ var Exts = map[string]bool{
 	".ogg": true,
 	".aac": true,
 	".aiff": true,
+}
+
+
+func IsSupported(path string) bool {
+	return exts[strings.ToLower(filepath.Ext(path))]
 }
