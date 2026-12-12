@@ -116,6 +116,9 @@ var exts = map[string]bool{
 }
 
 
+var ErrUnsupportedAudioFile = errors.New("unsupported audio file type")
+
+
 func IsSupported(path string) bool {
 	return exts[strings.ToLower(filepath.Ext(path))]
 }

@@ -3,6 +3,7 @@ package main
 import(
 	"fmt"
 	"os"
+	"flag"
 	"github.com/laptopoutofbattery/soup/internal/scanner"
 )
 
@@ -12,7 +13,11 @@ func main() {
 }
 
 func run() int {
-	args := os.Args[1:]
+	workersPtr := flag.Int("workers", 3, "number of workers for goroutines")
+
+	flag.Parse()
+
+	args := flag.Args()
 
 	if len(args) < 2 || args[0] != "scan" {
 		fmt.Printf("usage: soup scan <directory>")
@@ -24,7 +29,7 @@ func run() int {
 
 		fmt.Printf("%q\n\n", path)
 
-		scanResult, err := scanner.Scan(path)
+		scanResult, err := scanner.Scan(path, *workersPtr)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error scanning %q: %v", path, err)
 			return 1
