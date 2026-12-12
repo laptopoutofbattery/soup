@@ -8,11 +8,15 @@ import(
 
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
 	args := os.Args[1:]
 
-	if len(args) < 2 {
+	if len(args) < 2 || args[0] != "scan" {
 		fmt.Printf("usage: soup scan <directory>")
-		return
+		return 80
 	}
 
 	if args[0] == "scan" {
@@ -22,19 +26,23 @@ func main() {
 
 		scanResult, err := scanner.Scan(path)
 		if err != nil {
-			fmt.Printf("error scanning %q: %v", path, err)
-			return
+			fmt.Fprintf(os.Stderr, "error scanning %q: %v", path, err)
+			return 1
 		}
 
-		fmt.Printf("warnings:\n")
-		for _, v := range scanResult.Warnings {
-			fmt.Printf("%v\n", v)
+		if len(scanResult.Warnings) > 0 {
+			fmt.Printf("warnings:\n")
+			for _, v := range scanResult.Warnings {
+				fmt.Fprintf(os.Stderr, "%v\n", v)
+			}
 		}
 
 		fmt.Printf("\nresults:\n")
 		for _, v := range scanResult.Files {
 			size := v.SizeMB()
-			fmt.Printf("%s\t%.2f mb\t%d\n", v.Path, size, v.Metadata.BitRate)
+			fmt.Fprintf(os.Stdout, "%s\t%.2f MB\t%d\n", v.Path, size, v.Metadata.BitRate)
 		}
 	}
+
+	return 0
 }

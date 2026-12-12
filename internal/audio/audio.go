@@ -26,20 +26,19 @@ func (f File) SizeMB() float64 {
 
 
 type Metadata struct {
-	// CodecName string
-	// SampleRate int
-	// Channels int
 	Duration float64
 	BitRate int
 	Encoder string
+	Streams []Stream
 }
 
 
 type Stream struct {
-	Codec_name string `json:"codec_name"`
-	Codec_type string `json:"codec_type"`
-	Sample_rate int `json:"sample_rate,string"`
+	CodecName string `json:"codec_name"`
+	CodecType string `json:"codec_type"`
+	SampleRate int `json:"sample_rate,string"`
 	Channels int `json:"channels"`
+	BitRate int64 `json:"bit_rate,string"`
 }
 
 // ffprobe results
@@ -48,8 +47,8 @@ type ProbeResults struct {
 	Format struct {
 		Duration float64 `json:"duration,string"`
 		Size int `json:"size,string"`
-		Bit_rate int `json:"bit_rate,string"`
-		Probe_score int `json:"probe_score"`
+		BitRate int `json:"bit_rate,string"`
+		ProbeScore int `json:"probe_score"`
 		Tags struct {
 			Encoder string `json:"encoder"`
 		} `json:"tags"`
@@ -71,6 +70,9 @@ func (f *File) Probe() error {
 		f.Path,
 	)
 	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		return fmt.Errorf("run ffprobe (timeout): %w", ctx.Err())
+	}
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -87,8 +89,15 @@ func (f *File) Probe() error {
 
 	f.Metadata = Metadata{
 		Duration: results.Format.Duration,
-		BitRate: results.Format.Bit_rate,
+		BitRate: results.Format.BitRate,
 		Encoder: results.Format.Tags.Encoder,
+	}
+
+	for _, v := range results.Streams {
+		f.Metadata.Streams = append(
+			f.Metadata.Streams,
+			v,
+		)
 	}
 
 	return nil

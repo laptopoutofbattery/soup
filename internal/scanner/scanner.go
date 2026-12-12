@@ -18,7 +18,7 @@ type ScanResult struct {
 func Scan(path string) (ScanResult, error) {
 	info, err := os.Stat(path)
     if err != nil {
-        return ScanResult{}, fmt.Errorf("scan root: %w", err)
+        return ScanResult{}, fmt.Errorf("scan root %q: %w", path, err)
     }
     if !info.IsDir() {
         return ScanResult{}, fmt.Errorf("%q is not a directory", path)
@@ -31,32 +31,26 @@ func Scan(path string) (ScanResult, error) {
 		Warnings: warnings,
 	}
 
-	err = ScanDir(path, &result)
-	if err != nil {
-		return result, err
-	}
-
+	ScanDir(path, &result)
+	
 	return result, nil
 }
 
-func ScanDir(path string, result *ScanResult) error {
+func ScanDir(path string, result *ScanResult) {
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		result.Warnings = append(
 			result.Warnings, 
-			fmt.Errorf("read directory: %w", err),
+			fmt.Errorf("read directory %q: %w", path, err),
 		)
-		return nil
 	}
 
 	for _, v := range entries {
 		entry := filepath.Join(path, v.Name())
 
 		if v.IsDir() {
-			err := ScanDir(entry, result)
-			if err != nil {
-				return err
-			}
+			ScanDir(entry, result)
+			continue
 		}
 
 		if audio.IsSupported(v.Name()) {
@@ -64,7 +58,7 @@ func ScanDir(path string, result *ScanResult) error {
 			if err != nil {
 				result.Warnings = append(
 					result.Warnings, 
-					fmt.Errorf("get file info: %w", err),
+					fmt.Errorf("get file info %q: %w", v.Name(), err),
 				)
 				continue
 			}
@@ -73,11 +67,10 @@ func ScanDir(path string, result *ScanResult) error {
 					Path: entry, 
 					Size: info.Size(),
 				}
-			err = file.Probe()
-			if err != nil {
+			if err = file.Probe(); err != nil {
 				result.Warnings = append(
 					result.Warnings,
-					fmt.Errorf("probe %q: %w", path, err),
+					fmt.Errorf("probe %q: %w", entry, err),
 				)
 				continue
 			}
@@ -88,6 +81,4 @@ func ScanDir(path string, result *ScanResult) error {
 			)
 		}
 	}
-
-	return nil
 }

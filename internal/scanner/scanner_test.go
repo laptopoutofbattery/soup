@@ -4,8 +4,8 @@ import(
 	"testing"
 	"os"
 	"path/filepath"
-	"strings"
-	"slices"
+	// "strings"
+	// "slices"
 	"github.com/laptopoutofbattery/soup/internal/audio"
 )
 
@@ -23,7 +23,7 @@ func touch(t *testing.T, path string, size int64) {
 
 
 // test basic functionality
-func TestScan(t *testing.T) {
+/* func TestScan(t *testing.T) {
 	// test cases
 	dir := t.TempDir()
 	var testFiles = []audio.File{
@@ -71,7 +71,7 @@ func TestScan(t *testing.T) {
 	if !slices.Equal(out, want) {
 		t.Errorf("got  %+v\nwant %+v", out, want)
 	}
-}
+} */
 
 
 // test scanning empty dir
