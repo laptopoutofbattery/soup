@@ -1,11 +1,11 @@
 package scanner
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
+	"sort"
 
 	"github.com/laptopoutofbattery/soup/internal/audio"
 )
@@ -18,7 +18,7 @@ type ScanResult struct {
 
 
 type ProcessResult struct {
-	File audio.File
+	File *audio.File
 	Warning error
 }
 
@@ -41,7 +41,6 @@ func ProcessFile(processInput ProcessInput) ProcessResult {
 	info, err := processInput.entry.Info()
 	if err != nil {
 		return ProcessResult{
-			File: audio.File{}, 
 			Warning: fmt.Errorf("get file info %q: %w", processInput.filepath, err),
 		}
 	}
@@ -52,13 +51,12 @@ func ProcessFile(processInput ProcessInput) ProcessResult {
 		}
 	if err = file.Probe(); err != nil {
 		return ProcessResult{
-			File: audio.File{}, 
 			Warning: fmt.Errorf("probe %q: %w", processInput.filepath, err),
 		}
 	}
 
 	return ProcessResult{
-		File: file,
+		File: &file,
 		Warning: nil,
 	}
 }
@@ -99,6 +97,13 @@ func ScanDir(path string, processInputs *[]ProcessInput, result *ScanResult) {
 // recursively scans a given directory for audio files, returning a list of audio files
 // use goroutines to process many files at once
 func Scan(path string, numWorkers int) (ScanResult, error) {
+	if numWorkers < 1 {
+		return ScanResult{}, fmt.Errorf("worker count must be at least 1")
+	}
+	if numWorkers > 30 {
+		return ScanResult{}, fmt.Errorf("worker count greater than 30")
+	}
+
 	info, err := os.Stat(path)
     if err != nil {
         return ScanResult{}, fmt.Errorf("scan root %q: %w", path, err)
@@ -116,38 +121,44 @@ func Scan(path string, numWorkers int) (ScanResult, error) {
 	ScanDir(path, &processInputs, &result)
 
 	var wg sync.WaitGroup
-	workerEntries := make(chan ProcessInput, len(processInputs))
-	workerResults := make(chan ProcessResult, len(processInputs))
+	workerEntries := make(chan ProcessInput, numWorkers)
+	workerResults := make(chan ProcessResult, numWorkers)
 
 	for i := range numWorkers {
 		wg.Add(1)
 		go scanWorker(i, workerEntries, workerResults, &wg)
 	}
 
-	for i := range processInputs {
-		workerEntries <- processInputs[i]
-	}
-	close(workerEntries)
+	go func() {
+		wg.Wait()
+		close(workerResults)
+	}()
 
-	wg.Wait()
-	close(workerResults)
+	go func() {
+		defer close(workerEntries)
+		for _, i := range processInputs {
+			workerEntries <- i
+		}
+	}()
 
 	for r := range workerResults {
 		if r.Warning != nil {
-			if !errors.Is(r.Warning, audio.ErrUnsupportedAudioFile) {
-				result.Warnings = append(
-					result.Warnings,
-					r.Warning,
-				)
-			}
+			result.Warnings = append(
+				result.Warnings,
+				r.Warning,
+			)
 			continue
 		}
 
 		result.Files = append(
 			result.Files, 
-			r.File,
+			*r.File,
 		)
 	}
+
+	sort.Slice(result.Files, func(i, j int) bool {
+        return result.Files[i].Path < result.Files[j].Path
+    })
 	
 	return result, nil
 }
