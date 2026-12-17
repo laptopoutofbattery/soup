@@ -14,7 +14,6 @@ func main() {
 
 func run() int {
 	workersPtr := flag.Int("workers", 3, "number of workers for goroutines")
-
 	flag.Parse()
 
 	args := flag.Args()
